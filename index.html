@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Java Evolution - Archive V3</title>
+    <style>
+        :root {
+            --primary-color: #5382a1;
+            --accent-color: #f89820;
+            --bg-color: #0b1120; /* 更深邃的蓝黑背景 */
+            --card-bg: rgba(30, 41, 59, 0.7); /* 深色玻璃 */
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+            --border-color: rgba(255,255,255,0.1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; transition: all 0.3s ease; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden; /* 隐藏整个页面的滚动条，只允许局部滚动 */
+            display: flex;
+        }
+
+        /* === 左侧区域：时间轴导航 === */
+        .timeline-panel {
+            width: 45%; /* 稍微缩小左侧，给右侧更多空间 */
+            height: 100%;
+            overflow-y: auto;
+            padding: 4rem 2rem;
+            border-right: 1px solid var(--border-color);
+            position: relative;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent-color) var(--bg-color);
+        }
+
+        .header-area {
+            margin-bottom: 3rem;
+            padding-left: 1.5rem;
+        }
+        .header-area h1 { font-size: 2.5rem; letter-spacing: -1px; }
+        .header-area p { color: var(--text-dim); margin-top: 0.5rem; font-family: monospace; }
+
+        .timeline-track {
+            position: relative;
+            padding-left: 2rem;
+            border-left: 2px solid var(--border-color);
+            margin-left: 1rem;
+        }
+
+        /* 修复误触：限制宽度为 fit-content */
+        .timeline-node {
+            position: relative;
+            margin-bottom: 2.5rem;
+            cursor: pointer;
+            width: fit-content; /* 关键修改：宽度仅包裹内容 */
+            min-width: 200px; /* 保持最小视觉宽度 */
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            border: 1px solid transparent;
+        }
+
+        /* 节点左侧的小圆点 */
+        .timeline-node::before {
+            content: '';
+            position: absolute;
+            left: -2.6rem;
+            top: 1.5rem;
+            width: 12px;
+            height: 12px;
+            background: var(--bg-color);
+            border: 2px solid var(--text-dim);
+            border-radius: 50%;
+            transition: all 0.3s;
+            z-index: 10;
+        }
+
+        /* 悬停和激活状态 */
+        .timeline-node:hover, .timeline-node.active {
+            background: rgba(255,255,255,0.05);
+            border-color: var(--border-color);
+            transform: translateX(10px);
+        }
+
+        .timeline-node:hover::before, .timeline-node.active::before {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+            box-shadow: 0 0 10px var(--accent-color);
+        }
+
+        .node-year {
+            font-family: monospace;
+            color: var(--accent-color);
+            font-size: 0.9rem;
+            display: block;
+            margin-bottom: 0.2rem;
+        }
+        .node-title { font-size: 1.4rem; font-weight: 600; }
+
+        /* === 右侧区域：详细档案展示 === */
+        .detail-panel {
+            width: 55%;
+            height: 100%;
+            padding: 3rem;
+            background: radial-gradient(circle at top right, #1e293b 0%, #0f172a 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 扩大展示卡片，布局改为 Grid */
+        .archive-card {
+            width: 100%;
+            max-width: 900px; /* 大幅增加宽度 */
+            height: 90%;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            display: grid;
+            grid-template-rows: 200px 1fr auto; /* 上图，中内容，下数据 */
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            opacity: 0; /* 动画初始状态 */
+            animation: slideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(30px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* 顶部大图区域 */
+        .card-header-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-bottom: 1px solid var(--border-color);
+            filter: brightness(0.8);
+        }
+
+        /* 中间内容区域：双列布局 */
+        .card-body {
+            padding: 2rem;
+            display: grid;
+            grid-template-columns: 2fr 1fr; /* 左侧文字，右侧特性列表 */
+            gap: 2rem;
+            overflow-y: auto;
+        }
+
+        .main-content h2 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-main);
+        }
+        .version-tag {
+            display: inline-block;
+            background: var(--accent-color);
+            color: black;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            margin-bottom: 1.5rem;
+        }
+        .desc-text {
+            line-height: 1.8;
+            color: #cbd5e1;
+            font-size: 1.1rem;
+        }
+
+        /* 右侧特性侧边栏 */
+        .feature-list {
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+        .feature-list h4 {
+            color: var(--text-dim);
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            margin-bottom: 1rem;
+            letter-spacing: 1px;
+        }
+        .feature-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+        .feature-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-color);
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+
+        /* 底部状态栏 */
+        .card-footer {
+            padding: 1rem 2rem;
+            background: rgba(0,0,0,0.3);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            font-family: monospace;
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+
+        /* 移动端处理 */
+        @media (max-width: 1000px) {
+            body { flex-direction: column; overflow: auto; }
+            .timeline-panel { width: 100%; height: auto; border-right: none; }
+            .timeline-node { width: 100%; } /* 移动端恢复全宽方便点击 */
+            .detail-panel { display: none; } /* 依旧隐藏详情，保持逻辑简单 */
+        }
+    </style>
+</head>
+<body>
+
+    <section class="timeline-panel">
+        <div class="header-area">
+            <h1>Java Archives</h1>
+            <p>// Select a version to load data</p>
+        </div>
+
+        <div class="timeline-track">
+            <div class="timeline-node active" onclick="loadData(0)" onmouseenter="loadData(0)">
+                <span class="node-year">1995</span>
+                <div class="node-title">Java 1.0</div>
+            </div>
+
+            <div class="timeline-node" onclick="loadData(1)" onmouseenter="loadData(1)">
+                <span class="node-year">2004</span>
+                <div class="node-title">Java 5 (Tiger)</div>
+            </div>
+
+            <div class="timeline-node" onclick="loadData(2)" onmouseenter="loadData(2)">
+                <span class="node-year">2014</span>
+                <div class="node-title">Java 8</div>
+            </div>
+
+            <div class="timeline-node" onclick="loadData(3)" onmouseenter="loadData(3)">
+                <span class="node-year">2017</span>
+                <div class="node-title">Java 9</div>
+            </div>
+
+            <div class="timeline-node" onclick="loadData(4)" onmouseenter="loadData(4)">
+                <span class="node-year">2021</span>
+                <div class="node-title">Java 17 LTS</div>
+            </div>
+            
+             <div class="timeline-node" onclick="loadData(5)" onmouseenter="loadData(5)">
+                <span class="node-year">2023</span>
+                <div class="node-title">Java 21 LTS</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="detail-panel">
+        <div class="archive-card" id="cardContainer">
+            <img src="" class="card-header-img" id="mainImg">
+            
+            <div class="card-body">
+                <div class="main-content">
+                    <h2 id="mainTitle">Title</h2>
+                    <span class="version-tag" id="versionTag">v1.0</span>
+                    <p class="desc-text" id="mainDesc">Description...</p>
+                </div>
+                
+                <div class="feature-list">
+                    <h4>Key Features</h4>
+                    <div id="featureContainer">
+                        </div>
+                </div>
+            </div>
+
+            <div class="card-footer">
+                <span id="releaseDate">Release: 1995</span>
+                <span>Status: Legacy</span>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // 数据源：模拟数据库
+        const db = [
+            {
+                year: '1995',
+                title: 'The Beginning',
+                tag: 'Java 1.0',
+                img: 'https://placehold.co/800x300/5382a1/FFF?text=Hello+World',
+                desc: 'Java 1.0 的发布标志着“一次编写，到处运行”的时代开始。它不仅仅是一种语言，更是一个完整的平台。Applet 技术虽然如今已淘汰，但在当时它让静态的 HTML 页面第一次拥有了生命。早期的 Java 语法借鉴了 C++，但移除了指针等危险特性，主打安全与跨平台。',
+                features: ['JVM (Java Virtual Machine)', 'Applet Technology', 'Garbage Collection', 'Swing (Later added)'],
+                date: 'May 23, 1995'
+            },
+            {
+                year: '2004',
+                title: 'Tiger Revolution',
+                tag: 'Java 5.0',
+                img: 'https://placehold.co/800x300/e67e22/FFF?text=Java+5+Generics',
+                desc: 'Java 5 是 Java 历史上最重要的语法升级之一。在此之前，集合框架中提取对象需要强制类型转换，极易出错。泛型的引入解决了这个问题。同时，注解（Annotations）的出现彻底改变了后续框架（如 Spring, Hibernate）的配置方式，使其从 XML 地狱中解放出来。',
+                features: ['Generics (泛型)', 'Annotations (注解)', 'Autoboxing', 'Enumerations'],
+                date: 'Sep 30, 2004'
+            },
+            {
+                year: '2014',
+                title: 'Functional Era',
+                tag: 'Java 8',
+                img: 'https://placehold.co/800x300/8e44ad/FFF?text=Lambda+%26+Streams',
+                desc: 'Java 8 将函数式编程的概念引入了这个面向对象的巨兽。Lambda 表达式让代码变得前所未有的简洁。Stream API 让开发者能像处理 SQL 一样处理集合数据（Filter, Map, Reduce）。这是目前存量系统中使用最广泛的版本。',
+                features: ['Lambda Expressions', 'Stream API', 'Optional Class', 'New Date/Time API'],
+                date: 'Mar 18, 2014'
+            },
+            {
+                year: '2017',
+                title: 'Modular System',
+                tag: 'Java 9',
+                img: 'https://placehold.co/800x300/27ae60/FFF?text=Project+Jigsaw',
+                desc: '为了解决 JDK 过于臃肿的问题，Java 9 引入了模块化系统（JPMS）。这允许将 JDK 拆分成小块，仅打包运行时需要的部分。虽然升级成本高昂，但它为微服务和云原生环境下的 Java 铺平了道路。JShell 也让 Java 终于有了交互式编程环境。',
+                features: ['Project Jigsaw (Modules)', 'JShell (REPL)', 'HTTP/2 Client', 'Process API Updates'],
+                date: 'Sep 21, 2017'
+            },
+            {
+                year: '2021',
+                title: 'Modern Standard',
+                tag: 'Java 17 LTS',
+                img: 'https://placehold.co/800x300/c0392b/FFF?text=Sealed+Classes',
+                desc: 'Java 17 是目前推荐的新项目默认版本。它带来了密封类（Sealed Classes），允许类库作者更好地控制继承关系。更重要的是，它的性能相比 Java 8 有了巨大的飞跃，且垃圾回收器（ZGC）得到了显著增强。',
+                features: ['Sealed Classes', 'Pattern Matching', 'Strong Encapsulation', 'Enhanced Pseudo-Random'],
+                date: 'Sep 14, 2021'
+            },
+            {
+                year: '2023',
+                title: 'Concurrency King',
+                tag: 'Java 21 LTS',
+                img: 'https://placehold.co/800x300/16a085/FFF?text=Virtual+Threads',
+                desc: 'Java 21 凭借虚拟线程（Virtual Threads）再次站上巅峰。它解决了传统 Java 线程消耗大、上下文切换慢的问题，让高并发编程回归到简单的同步代码风格。这是 Java 对抗 Go 语言协程的最强反击。',
+                features: ['Virtual Threads', 'Sequenced Collections', 'Record Patterns', 'String Templates (Preview)'],
+                date: 'Sep 19, 2023'
+            }
+        ];
+
+        // 渲染函数
+        function loadData(index) {
+            const data = db[index];
+            
+            // 动画重置技巧
+            const card = document.getElementById('cardContainer');
+            card.style.animation = 'none';
+            card.offsetHeight; // 触发回流
+            card.style.animation = 'slideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards';
+
+            // 填充文本
+            document.getElementById('mainImg').src = data.img;
+            document.getElementById('mainTitle').innerText = data.title;
+            document.getElementById('versionTag').innerText = data.tag;
+            document.getElementById('mainDesc').innerText = data.desc;
+            document.getElementById('releaseDate').innerText = 'Release: ' + data.date;
+
+            // 填充特性列表
+            const featureContainer = document.getElementById('featureContainer');
+            featureContainer.innerHTML = ''; // 清空旧数据
+            data.features.forEach(feat => {
+                const div = document.createElement('div');
+                div.className = 'feature-item';
+                div.innerHTML = `<span class="feature-dot"></span>${feat}`;
+                featureContainer.appendChild(div);
+            });
+
+            // 更新左侧激活状态
+            const nodes = document.querySelectorAll('.timeline-node');
+            nodes.forEach(n => n.classList.remove('active'));
+            nodes[index].classList.add('active');
+        }
+
+        // 初始化加载第一个
+        window.onload = () => loadData(0);
+    </script>
+</body>
+</html>
